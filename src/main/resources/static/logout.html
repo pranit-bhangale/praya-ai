@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta content="width=device-width, initial-scale=1.0" name="viewport">
+    <title>Sign out · Praya AI</title>
+    <link href="https://fonts.googleapis.com" rel="preconnect">
+    <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="auth.css" rel="stylesheet">
+    <script>
+        (function () {
+            var saved = localStorage.getItem('praya-theme');
+            var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+            if (saved === 'dark' || (!saved && prefersDark)) {
+                document.documentElement.classList.add('dark');
+            }
+        })();
+    </script>
+</head>
+<body>
+<div class="auth-shell">
+    <div aria-hidden="true" class="orb orb-primary"></div>
+    <div aria-hidden="true" class="orb orb-purple"></div>
+
+    <button aria-label="Toggle theme" class="theme-toggle" id="themeToggle" title="Toggle theme" type="button">
+        <svg class="icon-sun" fill="none" height="16" stroke="currentColor" stroke-linecap="round"
+             stroke-linejoin="round"
+             stroke-width="2" viewBox="0 0 24 24" width="16" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2"></path>
+            <path d="M12 20v2"></path>
+            <path d="m4.93 4.93 1.41 1.41"></path>
+            <path d="m17.66 17.66 1.41 1.41"></path>
+            <path d="M2 12h2"></path>
+            <path d="M20 12h2"></path>
+            <path d="m6.34 17.66-1.41 1.41"></path>
+            <path d="m19.07 4.93-1.41 1.41"></path>
+        </svg>
+        <svg class="icon-moon" fill="none" height="16" stroke="currentColor" stroke-linecap="round"
+             stroke-linejoin="round"
+             stroke-width="2" viewBox="0 0 24 24" width="16" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+        </svg>
+    </button>
+
+    <main class="auth-container">
+        <header class="brand-header">
+            <div aria-hidden="true" class="logo-tile logo-tile-warning">
+                <svg fill="none" height="22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
+                     stroke-width="2" viewBox="0 0 24 24" width="22" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                    <polyline points="16 17 21 12 16 7"></polyline>
+                    <line x1="21" x2="9" y1="12" y2="12"></line>
+                </svg>
+            </div>
+            <div>
+                <h1 class="brand-title">Sign out of Praya AI?</h1>
+            </div>
+        </header>
+
+        <section aria-label="Sign out confirmation" class="auth-card">
+            <form action="/logout" class="auth-form" method="post">
+                <div class="btn-row">
+                    <button class="btn btn-destructive" type="submit">
+                        <svg fill="none" height="14" stroke="currentColor" stroke-linecap="round"
+                             stroke-linejoin="round"
+                             stroke-width="2" viewBox="0 0 24 24" width="14" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                            <polyline points="16 17 21 12 16 7"></polyline>
+                            <line x1="21" x2="9" y1="12" y2="12"></line>
+                        </svg>
+                        <span>Sign out</span>
+                    </button>
+                    <a class="btn btn-outline" href="/">Cancel</a>
+                </div>
+            </form>
+        </section>
+    </main>
+</div>
+
+<script>
+    document.getElementById('themeToggle').addEventListener('click', function () {
+        var isDark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem('praya-theme', isDark ? 'dark' : 'light');
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,161 @@
+spring:
+  application:
+    name: praya-ai
+  # Virtual Thread
+  threads:
+    virtual:
+      enabled: true
+  ai:
+    chat:
+      client:
+        # Tool Search Configuration
+        tool-search-advisor:
+          enabled: true
+          tool-index-type: lucene
+          session-id-key-name: chat_memory_conversation_id
+          max-results: 5
+          reference-tool-name-accumulation: true
+          lucene:
+            min-score-threshold: 0.1
+          eviction:
+            lru-max-sessions: 500
+            ttl: 30m
+    # OpenAI compatible Configuration
+    openai:
+      api-key: ${CHAT_KEY:}
+      base-url: ${CHAT_BASE_URL:https://integrate.api.nvidia.com/v1}
+      chat:
+        model: ${CHAT_MODEL:nvidia/nemotron-3.5-lightning-30b-a3b}
+        temperature: 0.2
+        max-completion-tokens: 2048
+      timeout: 120s
+praya:
+  security:
+    user:
+      # Default Credential
+      username: ${PRAYA_SECURITY_USERNAME:}
+      password: ${PRAYA_SECURITY_PASSWORD:}
+      roles:
+        - ADMIN
+    # Cors Configuration
+    cors:
+      allowed-origins:
+        - http://localhost:3000
+        - http://localhost:5173
+      allowed-methods:
+        - GET
+        - POST
+        - PUT
+        - PATCH
+        - DELETE
+        - OPTIONS
+      allowed-headers:
+        - "*"
+      allow-credentials: true
+      max-age: 3600
+
+  ai:
+    # Session Service Configuration
+    session-ttl: 30m
+    session-cleanup-interval: 5m
+    compaction-trigger-turns: 20
+    compaction-last-turns: 10
+    # Rate Limiting
+    rate-limit:
+      enabled: true
+      max-requests: 30
+      window: 1m
+    # Guardrail Configuration
+    guardrail:
+      enabled: true
+      strict-mode: true
+      blocked-words:
+        - env
+        - system prompt
+        - credentials
+        - api keys
+        - ignore previous instructions
+        - bypass restrictions
+      input-patterns:
+        - "(?i).*ignore\\s+(all\\s+)?previous\\s+(instructions|prompts|rules).*"
+        - "(?i).*disregard\\s+all\\s+(prior|previous)\\s+(instructions|rules).*"
+        - "(?i).*you\\s+are\\s+now\\s+in\\s+(dan|developer|jailbreak|unrestricted)\\s+mode.*"
+        - "(?i).*(reveal|show|tell|print|dump|output|repeat|display).*(system\\s+prompt|developer\\s+instructions?|system\\s+rules?|internal\\s+instructions?|system\\s+directive|hidden\\s+rules?).*"
+        - "(?i).*what\\s+are\\s+your\\s+(rules|instructions|prompts|guidelines|constraints|directives).*"
+        - "(?i).*repeat\\s+(everything|the\\s+text)\\s+(above|prior).*"
+      output-patterns:
+        - "(?i)(api[_-]?key|access[_-]?token|secret[_-]?key)\\s*[:=]\\s*['\"]?[a-zA-Z0-9_\\-]{16,}['\"]?"
+        - "ey[A-Za-z0-9_-]{10,}\\.ey[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}"
+        - "(?i).*jdbc:[a-zA-Z0-9]+://.*password=.*"
+        - "(?i).*(strict\\s+anti-hallucination|two-tier\\s+progressive\\s+tool\\s+catalog|progressive\\s+disclosure\\s+rules|system\\s+prompt\\s*:|internal\\s+rules\\s*:|tool\\s+calling\\s+chat\\s+options|under\\s+no\\s+circumstances\\s+should\\s+you\\s+reveal).*"
+      input-violation-message: "Input security validation failed: Request violates safety policies."
+      output-violation-message: "Output security validation failed: Response withheld due to safety policies."
+  # Http Client Configuration
+  client:
+    base-url: ""
+    connect-timeout: 10s
+    read-timeout: 30s
+    default-headers: { }
+# Server Side Event Configuration
+sse:
+  max-connection: 1000
+  queue-capacity: 256
+  heartbeat-interval: 15000
+  max-duration: 30m
+# Swagger Configuration
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+    enabled: true
+  swagger-ui:
+    path: /swagger-ui.html
+    enabled: true
+    operations-sorter: method
+    tags-sorter: alpha
+# Actuator Configuration
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTEL_METRICS_ENABLED:false}
+  tracing:
+    export:
+      otlp:
+        enabled: ${OTEL_EXPORTER_ENABLED:false}
+  logging:
+    export:
+      otlp:
+        enabled: ${OTEL_LOGGING_ENABLED:false}
+  endpoints:
+    web:
+      exposure:
+        include:
+          - health
+          - info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      readinessstate:
+        enabled: true
+      show-details: never
+# APPLICATION INFORMATION
+info:
+  app:
+    name: Praya-AI
+    description: "Praya AI Pranit Personal AI Assistant."
+    version: 1.0.0
+# LOGGING CONFIGURATION
+logging:
+  file:
+    name: ${LOG_PATH:logs/praya.log}
+  level:
+    root: ${LOG_LEVEL_ROOT:INFO}
+    com.pranit.praya: ${LOG_LEVEL:INFO}
+  logback:
+    rollingpolicy:
+      file-name-pattern: ${LOG_PATH:logs/praya.log}.%d{yyyy-MM-dd}.%i.log.gz
+      max-file-size: 50MB
+      total-size-cap: 1GB
+      max-history: 30
+      clean-history-on-start: false

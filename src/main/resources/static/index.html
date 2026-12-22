@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Test Console · Praya AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="auth.css">
+  <script>
+    (function () {
+      var saved = localStorage.getItem('praya-theme');
+      var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (saved === 'dark' || (!saved && prefersDark)) {
+        document.documentElement.classList.add('dark');
+      }
+    })();
+  </script>
+  <style>
+    body { overflow: hidden; }
+    .console-shell {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100%;
+      overflow: hidden;
+      background-color: var(--background);
+      color: var(--foreground);
+    }
+    .topbar {
+      position: relative;
+      z-index: 20;
+      height: 3.5rem;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0 1rem;
+      border-bottom: 1px solid color-mix(in oklch, var(--border) 70%, transparent);
+      background-color: color-mix(in oklch, var(--card) 85%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .topbar-left, .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-width: 0;
+    }
+    .brand-mark {
+      width: 1.75rem;
+      height: 1.75rem;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      flex-shrink: 0;
+    }
+    .topbar-title {
+      font-size: 0.8125rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+    .divider-v {
+      width: 1px;
+      height: 1rem;
+      background-color: color-mix(in oklch, var(--border) 80%, transparent);
+      margin: 0 0.125rem;
+    }
+    .btn-sm {
+      height: 1.875rem;
+      width: auto;
+      padding: 0 0.625rem;
+      font-size: 0.75rem;
+      border-radius: 10px;
+    }
+    .btn-icon {
+      width: 1.875rem;
+      height: 1.875rem;
+      padding: 0;
+      border-radius: 10px;
+      position: static;
+    }
+    .workspace {
+      position: relative;
+      z-index: 10;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      max-width: 56rem;
+      width: 100%;
+      margin: 0 auto;
+      padding: 1rem;
+      gap: 0.75rem;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.625rem 0.75rem;
+      border-radius: var(--radius-xl);
+      border: 1px solid var(--border);
+      background-color: var(--card);
+      box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.04);
+    }
+    .session-group {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex: 1;
+      min-width: 14rem;
+    }
+    .session-input {
+      height: 1.875rem;
+      padding: 0 0.625rem;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      flex: 1;
+      min-width: 0;
+    }
+    .segmented {
+      display: inline-flex;
+      padding: 0.1875rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background-color: color-mix(in oklch, var(--muted) 60%, transparent);
+      gap: 0.125rem;
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted-foreground);
+      font-family: var(--font-sans);
+      font-size: 0.6875rem;
+      font-weight: 500;
+      padding: 0.25rem 0.625rem;
+      border-radius: var(--radius-sm);
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+    .seg-btn.active {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+    }
+    .chat-card {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      border-radius: var(--radius-2xl);
+      border: 1px solid var(--border);
+      background-color: color-mix(in oklch, var(--card) 94%, transparent);
+      box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+      overflow: hidden;
+    }
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.875rem;
+    }
+    .empty-state {
+      margin: auto;
+      text-align: center;
+      max-width: 24rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+      color: var(--muted-foreground);
+      font-size: 0.75rem;
+    }
+    .msg-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      max-width: 85%;
+    }
+    .msg-row.user { align-self: flex-end; align-items: flex-end; }
+    .msg-row.assistant { align-self: flex-start; align-items: flex-start; }
+    .msg-meta {
+      font-size: 0.625rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted-foreground);
+      padding: 0 0.25rem;
+    }
+    .msg-bubble {
+      padding: 0.625rem 0.875rem;
+      border-radius: var(--radius-xl);
+      font-size: 0.8125rem;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+      border: 1px solid var(--border);
+    }
+    .msg-row.user .msg-bubble {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .msg-row.assistant .msg-bubble {
+      background-color: color-mix(in oklch, var(--muted) 55%, var(--card));
+      color: var(--foreground);
+    }
+    .msg-row.assistant .msg-bubble.guardrail-blocked {
+      border-color: rgb(239 68 68 / 0.30);
+      background: rgb(239 68 68 / 0.10);
+      color: #dc2626;
+    }
+    .dark .msg-row.assistant .msg-bubble.guardrail-blocked {
+      color: #f87171;
+    }
+    .cursor {
+      display: inline-block;
+      width: 0.45rem;
+      height: 0.9rem;
+      margin-left: 0.15rem;
+      vertical-align: -2px;
+      background-color: currentColor;
+      animation: pulse 1s ease-in-out infinite;
+    }
+    .composer-wrap {
+      border-top: 1px solid var(--border);
+      padding: 0.75rem;
+      background-color: color-mix(in oklch, var(--card) 90%, transparent);
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .composer-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 0.5rem;
+    }
+    .composer-input {
+      flex: 1;
+      min-height: 2.5rem;
+      max-height: 8rem;
+      resize: none;
+      padding: 0.55rem 0.75rem;
+      line-height: 1.4;
+      font-size: 0.8125rem;
+    }
+    .meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.6875rem;
+      color: var(--muted-foreground);
+      padding: 0 0.25rem;
+    }
+    .meta-pills {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.375rem;
+    }
+    .tool-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      margin-bottom: 0.375rem;
+    }
+    .tool-step {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      width: fit-content;
+      padding: 0.2rem 0.55rem;
+      border-radius: 9999px;
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background-color: var(--muted);
+      color: var(--muted-foreground);
+    }
+    .tool-step.running {
+      border-color: rgb(245 158 11 / 0.25);
+      background: rgb(245 158 11 / 0.10);
+      color: #d97706;
+    }
+    .dark .tool-step.running { color: #fbbf24; }
+    .tool-step.done {
+      border-color: rgb(16 185 129 / 0.25);
+      background: rgb(16 185 129 / 0.10);
+      color: #059669;
+    }
+    .dark .tool-step.done { color: #34d399; }
+    .tool-dot {
+      width: 0.35rem;
+      height: 0.35rem;
+      border-radius: 9999px;
+      background-color: currentColor;
+    }
+    .tool-step.running .tool-dot {
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+    .inline-error {
+      margin: 0 0.75rem 0.75rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="console-shell">
+    <div class="orb orb-primary" aria-hidden="true"></div>
+    <div class="orb orb-purple" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="14" height="14" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"></path>
+            <path d="m9 12 2 2 4-4"></path>
+          </svg>
+        </div>
+        <span class="topbar-title">Praya AI</span>
+        <span class="badge-mono">test console</span>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" class="theme-toggle btn-icon" id="themeToggle" aria-label="Toggle theme" title="Toggle theme">
+          <svg class="icon-sun" width="14" height="14" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2"></path><path d="M12 20v2"></path>
+            <path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path>
+            <path d="M2 12h2"></path><path d="M20 12h2"></path>
+            <path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>
+          </svg>
+          <svg class="icon-moon" width="14" height="14" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+        </button>
+        <span class="divider-v" aria-hidden="true"></span>
+        <a href="/logout" class="btn btn-outline btn-sm">
+          <svg width="13" height="13" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+            <polyline points="16 17 21 12 16 7"></polyline>
+            <line x1="21" x2="9" y1="12" y2="12"></line>
+          </svg>
+          <span>Sign out</span>
+        </a>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="toolbar" aria-label="Session controls">
+        <div class="session-group">
+          <button type="button" id="newSessionBtn" class="btn btn-primary btn-sm">
+            <svg width="13" height="13" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 5v14"></path><path d="M5 12h14"></path>
+            </svg>
+            <span>New Session</span>
+          </button>
+          <input id="conversationIdInput" class="input session-input" type="text" placeholder="conversationId (click New Session)">
+        </div>
+
+        <div style="display:flex;align-items:center;gap:0.5rem;">
+          <div class="segmented" role="group" aria-label="Delivery mode">
+            <button type="button" class="seg-btn active" id="modeStreamBtn">SSE Stream</button>
+            <button type="button" class="seg-btn" id="modeSyncBtn">Sync JSON</button>
+          </div>
+          <button type="button" id="clearBtn" class="btn btn-outline btn-sm">Clear</button>
+        </div>
+      </section>
+
+      <section class="chat-card" aria-label="Chat messages">
+        <div class="messages" id="messages">
+          <div class="empty-state" id="emptyState">
+            <div class="logo-tile" aria-hidden="true">
+              <svg width="18" height="18" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+              </svg>
+            </div>
+            <strong style="color:var(--foreground);font-size:0.8125rem;">Ready to test Praya AI</strong>
+            <span>Click <b>New Session</b> to call <code>POST /api/chat/session</code> and seed the welcome greeting, then send a message.</span>
+          </div>
+        </div>
+
+        <div id="errorBanner" class="alert alert-error inline-error hidden" role="alert">
+          <svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" x2="12" y1="8" y2="12"></line>
+            <line x1="12" x2="12.01" y1="16" y2="16"></line>
+          </svg>
+          <span id="errorText"></span>
+        </div>
+
+        <div class="composer-wrap">
+          <div class="composer-row">
+            <textarea id="messageInput" class="input composer-input" rows="1" placeholder="Type a message… (Enter to send, Shift+Enter for newline)"></textarea>
+            <button type="button" id="stopBtn" class="btn btn-destructive btn-sm hidden" style="height:2.5rem;padding:0 0.875rem;">Stop</button>
+            <button type="button" id="sendBtn" class="btn btn-primary btn-sm" style="height:2.5rem;padding:0 1rem;">Send</button>
+          </div>
+          <div class="meta-bar">
+            <div style="display:flex;align-items:center;gap:0.4rem;">
+              <span class="status-dot" id="statusDot" aria-hidden="true"></span>
+              <span id="statusText">Idle</span>
+            </div>
+            <div class="meta-pills" id="metaPills"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      var mode = 'stream';
+      var activeController = null;
+
+      var messagesEl = document.getElementById('messages');
+      var emptyStateEl = document.getElementById('emptyState');
+      var convInput = document.getElementById('conversationIdInput');
+      var msgInput = document.getElementById('messageInput');
+      var sendBtn = document.getElementById('sendBtn');
+      var stopBtn = document.getElementById('stopBtn');
+      var errorBanner = document.getElementById('errorBanner');
+      var errorText = document.getElementById('errorText');
+      var statusText = document.getElementById('statusText');
+      var metaPills = document.getElementById('metaPills');
+      var modeStreamBtn = document.getElementById('modeStreamBtn');
+      var modeSyncBtn = document.getElementById('modeSyncBtn');
+
+      document.getElementById('themeToggle').addEventListener('click', function () {
+        var isDark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem('praya-theme', isDark ? 'dark' : 'light');
+      });
+
+      modeStreamBtn.addEventListener('click', function () {
+        mode = 'stream';
+        modeStreamBtn.classList.add('active');
+        modeSyncBtn.classList.remove('active');
+      });
+
+      modeSyncBtn.addEventListener('click', function () {
+        mode = 'sync';
+        modeSyncBtn.classList.add('active');
+        modeStreamBtn.classList.remove('active');
+      });
+
+      function showError(message) {
+        errorText.textContent = message;
+        errorBanner.classList.remove('hidden');
+      }
+
+      function clearError() {
+        errorBanner.classList.add('hidden');
+        errorText.textContent = '';
+      }
+
+      function setBusy(busy, label) {
+        sendBtn.disabled = busy;
+        stopBtn.classList.toggle('hidden', !busy || mode !== 'stream');
+        statusText.textContent = label || (busy ? 'Working…' : 'Idle');
+      }
+
+      function setMeta(items) {
+        metaPills.innerHTML = '';
+        items.forEach(function (item) {
+          var span = document.createElement('span');
+          span.className = 'badge-mono';
+          span.textContent = item;
+          metaPills.appendChild(span);
+        });
+      }
+
+      function appendMessage(role, text, streaming) {
+        if (emptyStateEl) emptyStateEl.classList.add('hidden');
+        var row = document.createElement('div');
+        row.className = 'msg-row ' + role;
+
+        var meta = document.createElement('div');
+        meta.className = 'msg-meta';
+        meta.textContent = role === 'user' ? 'You' : 'Praya AI';
+
+        var bubble = document.createElement('div');
+        bubble.className = 'msg-bubble';
+
+        var cursor = null;
+        var textSpan = document.createElement('span');
+        textSpan.textContent = text;
+        bubble.appendChild(textSpan);
+        if (streaming) {
+          cursor = document.createElement('span');
+          cursor.className = 'cursor';
+          bubble.appendChild(cursor);
+        }
+
+        var toolStepsEl = null;
+        if (role === 'assistant') {
+          toolStepsEl = document.createElement('div');
+          toolStepsEl.className = 'tool-steps hidden';
+          row.appendChild(meta);
+          row.appendChild(toolStepsEl);
+          row.appendChild(bubble);
+        } else {
+          row.appendChild(meta);
+          row.appendChild(bubble);
+        }
+        messagesEl.appendChild(row);
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+        return { bubble: bubble, textSpan: textSpan, cursor: cursor, toolStepsEl: toolStepsEl, toolMap: {} };
+      }
+
+      function updateToolStep(assistant, toolEvent) {
+        if (!assistant || !assistant.toolStepsEl) return;
+        assistant.toolStepsEl.classList.remove('hidden');
+        var key = toolEvent.id || toolEvent.name;
+        var step = assistant.toolMap[key];
+        if (!step) {
+          step = document.createElement('div');
+          step.className = 'tool-step running';
+          var dot = document.createElement('span');
+          dot.className = 'tool-dot';
+          var label = document.createElement('span');
+          step.appendChild(dot);
+          step.appendChild(label);
+          assistant.toolStepsEl.appendChild(step);
+          assistant.toolMap[key] = { el: step, label: label };
+          step = assistant.toolMap[key];
+        }
+        if (toolEvent.phase === 'STARTED') {
+          step.el.className = 'tool-step running';
+          step.label.textContent = 'Calling tool ' + toolEvent.name + '…';
+          setTimeout(function () {
+            if (step.el.classList.contains('running')) {
+              step.label.textContent = 'Running tool ' + toolEvent.name + '…';
+            }
+          }, 250);
+          statusText.textContent = 'Running tool ' + toolEvent.name + '…';
+        } else if (toolEvent.phase === 'COMPLETED') {
+          step.el.className = 'tool-step done';
+          step.label.textContent = 'Done ' + toolEvent.name;
+          statusText.textContent = 'Streaming…';
+        }
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+      }
+
+      async function readProblemDetail(res) {
+        var text = await res.text();
+        try {
+          var json = JSON.parse(text);
+          if (json.detail) {
+            return (json.code ? '[' + json.code + '] ' : '') + json.detail;
+          }
+          if (json.message) return json.message;
+        } catch (ignored) {}
+        return 'HTTP ' + res.status + (text ? ': ' + text : '');
+      }
+
+      async function createSession() {
+        clearError();
+        setBusy(true, 'Creating session…');
+        try {
+          var res = await fetch('/api/chat/session', { method: 'POST' });
+          if (!res.ok) throw new Error(await readProblemDetail(res));
+          var data = await res.json();
+          convInput.value = data.conversationId || '';
+          messagesEl.innerHTML = '';
+          if (data.welcomeMessage) {
+            appendMessage('assistant', data.welcomeMessage, false);
+          }
+          setMeta(['session: created', data.conversationId ? 'id: ' + data.conversationId.slice(0, 8) : '']);
+          setBusy(false, 'Session ready');
+          msgInput.focus();
+        } catch (err) {
+          showError(err.message || 'Failed to create session.');
+          setBusy(false, 'Error');
+        }
+      }
+
+      async function sendMessage() {
+        clearError();
+        var message = msgInput.value.trim();
+        var conversationId = convInput.value.trim();
+        if (!message) return;
+        if (!conversationId) {
+          await createSession();
+          conversationId = convInput.value.trim();
+          if (!conversationId) return;
+        }
+
+        msgInput.value = '';
+        appendMessage('user', message, false);
+        var started = performance.now();
+
+        if (mode === 'sync') {
+          setBusy(true, 'Waiting for reply…');
+          try {
+            var res = await fetch('/api/chat', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ message: message, conversationId: conversationId })
+            });
+            if (!res.ok) throw new Error(await readProblemDetail(res));
+            var data = await res.json();
+            appendMessage('assistant', data.reply || '', false);
+            setMeta(['mode: sync', Math.round(performance.now() - started) + 'ms']);
+            setBusy(false, 'Done');
+          } catch (err) {
+            showError(err.message || 'Request failed.');
+            setBusy(false, 'Error');
+          }
+          return;
+        }
+
+        activeController = new AbortController();
+        setBusy(true, 'Streaming…');
+        var assistant = appendMessage('assistant', '', true);
+        var accumulated = '';
+
+        try {
+          var streamRes = await fetch('/api/chat/stream', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'text/event-stream'
+            },
+            body: JSON.stringify({ message: message, conversationId: conversationId }),
+            signal: activeController.signal
+          });
+          if (!streamRes.ok) {
+            assistant.bubble.parentElement.remove();
+            throw new Error(await readProblemDetail(streamRes));
+          }
+
+          var streamId = streamRes.headers.get('X-Stream-Id');
+          var queueCap = streamRes.headers.get('X-Sse-Queue-Capacity');
+          var pills = ['mode: sse'];
+          if (streamId) pills.push('stream: ' + streamId.slice(0, 8));
+          if (queueCap) pills.push('queue: ' + queueCap);
+          setMeta(pills);
+
+          var reader = streamRes.body.getReader();
+          var decoder = new TextDecoder();
+          var buffer = '';
+
+          while (true) {
+            var step = await reader.read();
+            if (step.done) break;
+            buffer += decoder.decode(step.value, { stream: true });
+            var frames = buffer.split(/\r?\n\r?\n/);
+            buffer = frames.pop() || '';
+
+            frames.forEach(function (frame) {
+              var eventName = 'message';
+              var dataLines = [];
+              frame.split(/\r?\n/).forEach(function (line) {
+                if (line.startsWith('event:')) eventName = line.slice(6).trim();
+                else if (line.startsWith('data:')) dataLines.push(line.slice(5).replace(/^ /, ''));
+              });
+              if (eventName === 'stream-error') {
+                showError('Stream failed on server.');
+              } else if (eventName === 'guardrail' && dataLines.length > 0) {
+                try {
+                  var guard = JSON.parse(dataLines.join('\n'));
+                  var guardMsg = '[' + (guard.phase || 'GUARDRAIL') + '] ' + (guard.detail || 'Blocked by safety policy.');
+                  showError(guardMsg);
+                  if (!accumulated) {
+                    assistant.textSpan.textContent = guardMsg;
+                    assistant.bubble.style.borderColor = 'rgb(239 68 68 / 0.30)';
+                    assistant.bubble.style.background = 'rgb(239 68 68 / 0.10)';
+                  }
+                  pills.push('guardrail: blocked');
+                  setMeta(pills);
+                } catch (ignored) {}
+              } else if (eventName === 'tool' && dataLines.length > 0) {
+                try {
+                  var toolEvent = JSON.parse(dataLines.join('\n'));
+                  updateToolStep(assistant, toolEvent);
+                } catch (ignored) {}
+              } else if (eventName === 'chunk' && dataLines.length > 0) {
+                var chunkText = dataLines.join('\n');
+                if (chunkText.indexOf('Input security validation failed:') !== -1 ||
+                    chunkText.indexOf('Output security validation failed:') !== -1 ||
+                    chunkText.indexOf('Security validation failed:') !== -1) {
+                  accumulated = 'Security validation failed: Request violates safety policies.';
+                  assistant.textSpan.textContent = accumulated;
+                  assistant.bubble.classList.add('guardrail-blocked');
+                  if (pills.indexOf('guardrail: blocked') === -1) {
+                    pills.push('guardrail: blocked');
+                    setMeta(pills);
+                  }
+                } else {
+                  accumulated += chunkText;
+                  assistant.textSpan.textContent = accumulated;
+                }
+                messagesEl.scrollTop = messagesEl.scrollHeight;
+              }
+            });
+          }
+
+          if (assistant.cursor) assistant.cursor.remove();
+          pills.push(Math.round(performance.now() - started) + 'ms');
+          setMeta(pills);
+          setBusy(false, 'Completed');
+        } catch (err) {
+          if (assistant.cursor) assistant.cursor.remove();
+          if (err.name === 'AbortError') {
+            setBusy(false, 'Stopped');
+          } else {
+            showError(err.message || 'Streaming error.');
+            setBusy(false, 'Error');
+          }
+        } finally {
+          activeController = null;
+        }
+      }
+
+      document.getElementById('newSessionBtn').addEventListener('click', createSession);
+      sendBtn.addEventListener('click', sendMessage);
+      stopBtn.addEventListener('click', function () {
+        if (activeController) activeController.abort();
+      });
+      document.getElementById('clearBtn').addEventListener('click', function () {
+        clearError();
+        messagesEl.innerHTML = '';
+        if (emptyStateEl) {
+          messagesEl.appendChild(emptyStateEl);
+          emptyStateEl.classList.remove('hidden');
+        }
+        setMeta([]);
+        setBusy(false, 'Cleared');
+      });
+
+      msgInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          sendMessage();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
