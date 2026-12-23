@@ -11,6 +11,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.net.URI;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -28,10 +29,22 @@ public class RestApiClient implements ApiClient {
 
     @Override
     public String get(final String uri) {
+        return get(uri, Map.of());
+    }
+
+    @Override
+    public String get(final String uri, final Map<String, String> headers) {
         Objects.requireNonNull(uri, "uri must not be null");
         try {
             final RestClient.RequestHeadersSpec<?> spec = isAbsoluteUri(uri)
                     ? restClient.get().uri(URI.create(uri)) : restClient.get().uri(uri);
+            if (headers != null && !headers.isEmpty()) {
+                spec.headers(httpHeaders -> headers.forEach((name, value) -> {
+                    if (name != null && !name.isBlank() && value != null && !value.isBlank()) {
+                        httpHeaders.set(name, value);
+                    }
+                }));
+            }
             return spec.retrieve().body(String.class);
         } catch (final RestClientResponseException ex) {
             final HttpStatus status = HttpStatus.resolve(ex.getStatusCode().value());

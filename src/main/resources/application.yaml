@@ -5,6 +5,14 @@ spring:
   threads:
     virtual:
       enabled: true
+  # Http Client Configuration
+  http:
+    clients:
+      connect-timeout: 5s
+      read-timeout: 30s
+      api:
+        base-url: ""
+        default-headers: { }
   ai:
     chat:
       client:
@@ -22,7 +30,7 @@ spring:
             ttl: 30m
     # OpenAI compatible Configuration
     openai:
-      api-key: ${CHAT_KEY:}
+      api-key: ${CHAT_KEY}
       base-url: ${CHAT_BASE_URL:https://integrate.api.nvidia.com/v1}
       chat:
         model: ${CHAT_MODEL:nvidia/nemotron-3.5-lightning-30b-a3b}
@@ -33,8 +41,8 @@ praya:
   security:
     user:
       # Default Credential
-      username: ${PRAYA_SECURITY_USERNAME:}
-      password: ${PRAYA_SECURITY_PASSWORD:}
+      username: ${PRAYA_SECURITY_USERNAME}
+      password: ${PRAYA_SECURITY_PASSWORD}
       roles:
         - ADMIN
     # Cors Configuration
@@ -90,12 +98,11 @@ praya:
         - "(?i).*(strict\\s+anti-hallucination|two-tier\\s+progressive\\s+tool\\s+catalog|progressive\\s+disclosure\\s+rules|system\\s+prompt\\s*:|internal\\s+rules\\s*:|tool\\s+calling\\s+chat\\s+options|under\\s+no\\s+circumstances\\s+should\\s+you\\s+reveal).*"
       input-violation-message: "Input security validation failed: Request violates safety policies."
       output-violation-message: "Output security validation failed: Response withheld due to safety policies."
-  # Http Client Configuration
-  client:
-    base-url: ""
-    connect-timeout: 10s
-    read-timeout: 30s
-    default-headers: { }
+  # GitHub Public Repository Configuration
+  github:
+    owner: ${GITHUB_REPO_OWNER}
+    repo: ${GITHUB_REPO_NAME}
+    branch: ${GITHUB_REPO_BRANCH}
 # Server Side Event Configuration
 sse:
   max-connection: 1000

@@ -6,8 +6,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class PrayaAiApplication {
 
-	public static void main(String[] args) {
-		SpringApplication.run(PrayaAiApplication.class, args);
-	}
+    static void main(String[] args) {
+        SpringApplication.run(PrayaAiApplication.class, args);
+    }
 
 }

@@ -59,13 +59,14 @@ public class ToolCallObservingAdvisor implements CallAdvisor, StreamAdvisor {
                 })
                 .forEach(response -> {
                     final String id = resolveId(response.id(), response.name());
-                    final int payloadChars = response.responseData().length();
+                    final String responseData = response.responseData();
+                    final int payloadChars = responseData.length();
                     log.info("[AI-AGENT] [TOOL-COMPLETED] tool={}, payloadChars={}", response.name(), payloadChars);
                     this.listener.accept(ToolCallEvent.builder()
                             .id(id)
                             .name(response.name())
                             .phase(ToolCallEvent.Phase.COMPLETED)
-                            .responseData(response.responseData())
+                            .responseData(responseData)
                             .build());
                 });
     }
@@ -75,10 +76,6 @@ public class ToolCallObservingAdvisor implements CallAdvisor, StreamAdvisor {
         if (chatResponse == null) return;
         chatResponse.getResults()
                 .stream()
-                .filter(generation -> {
-                    generation.getOutput().getToolCalls();
-                    return true;
-                })
                 .flatMap(generation -> generation.getOutput().getToolCalls().stream())
                 .filter(toolCall -> StringUtils.hasText(toolCall.name()))
                 .filter(toolCall -> this.started.add(resolveId(toolCall.id(), toolCall.name())))

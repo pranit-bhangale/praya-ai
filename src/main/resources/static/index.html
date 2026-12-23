@@ -272,44 +272,134 @@
     .tool-steps {
       display: flex;
       flex-direction: column;
-      gap: 0.25rem;
-      margin-bottom: 0.375rem;
+      gap: 0.35rem;
+      margin-bottom: 0.45rem;
+      width: 100%;
+      max-width: 28rem;
     }
     .tool-step {
-      display: inline-flex;
+      display: flex;
       align-items: center;
-      gap: 0.4rem;
+      justify-content: space-between;
+      gap: 0.5rem;
       width: fit-content;
-      padding: 0.2rem 0.55rem;
-      border-radius: 9999px;
+      min-width: 13rem;
+      max-width: 100%;
+      padding: 0.35rem 0.65rem;
+      border-radius: 10px;
       font-family: var(--font-mono);
-      font-size: 0.65rem;
+      font-size: 0.675rem;
       font-weight: 500;
       border: 1px solid var(--border);
-      background-color: var(--muted);
+      background-color: color-mix(in oklch, var(--card) 92%, var(--muted));
       color: var(--muted-foreground);
+      transition: border-color 200ms ease, background-color 200ms ease, color 200ms ease, transform 180ms ease;
+      animation: tool-enter 180ms ease-out;
     }
-    .tool-step.running {
-      border-color: rgb(245 158 11 / 0.25);
-      background: rgb(245 158 11 / 0.10);
-      color: #d97706;
+    @keyframes tool-enter {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
     }
-    .dark .tool-step.running { color: #fbbf24; }
+    @keyframes tool-spin {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes tool-pop {
+      0% { transform: scale(0.7); opacity: 0; }
+      65% { transform: scale(1.12); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .tool-step-main {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      min-width: 0;
+    }
+    .tool-icon {
+      width: 0.85rem;
+      height: 0.85rem;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .tool-spinner {
+      width: 0.72rem;
+      height: 0.72rem;
+      border-radius: 9999px;
+      border: 1.75px solid color-mix(in oklch, currentColor 28%, transparent);
+      border-top-color: currentColor;
+      animation: tool-spin 0.7s linear infinite;
+    }
+    .tool-pulse {
+      width: 0.45rem;
+      height: 0.45rem;
+      border-radius: 9999px;
+      background-color: currentColor;
+      animation: pulse 1s ease-in-out infinite;
+    }
+    .tool-check {
+      animation: tool-pop 220ms ease-out;
+    }
+    .tool-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tool-step-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      flex-shrink: 0;
+    }
+    .tool-stages {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+    }
+    .stage-dot {
+      width: 0.3rem;
+      height: 0.3rem;
+      border-radius: 9999px;
+      background-color: currentColor;
+      opacity: 0.22;
+      transition: opacity 200ms ease, transform 200ms ease;
+    }
+    .stage-dot.active {
+      opacity: 1;
+      transform: scale(1.2);
+    }
+    .stage-dot.completed {
+      opacity: 0.75;
+    }
+    .tool-duration {
+      font-size: 0.6rem;
+      opacity: 0.75;
+      font-variant-numeric: tabular-nums;
+    }
+    .tool-step.calling {
+      border-color: rgb(245 158 11 / 0.32);
+      background: rgb(245 158 11 / 0.08);
+      color: #b45309;
+    }
+    .dark .tool-step.calling { color: #fbbf24; }
+    .tool-step.executing {
+      border-color: rgb(59 130 246 / 0.35);
+      background: rgb(59 130 246 / 0.10);
+      color: #2563eb;
+    }
+    .dark .tool-step.executing { color: #60a5fa; }
     .tool-step.done {
-      border-color: rgb(16 185 129 / 0.25);
+      border-color: rgb(16 185 129 / 0.32);
       background: rgb(16 185 129 / 0.10);
       color: #059669;
     }
     .dark .tool-step.done { color: #34d399; }
-    .tool-dot {
-      width: 0.35rem;
-      height: 0.35rem;
-      border-radius: 9999px;
-      background-color: currentColor;
+    .tool-step.failed, .tool-step.cancelled {
+      border-color: rgb(239 68 68 / 0.32);
+      background: rgb(239 68 68 / 0.09);
+      color: #dc2626;
     }
-    .tool-step.running .tool-dot {
-      animation: pulse 1.2s ease-in-out infinite;
-    }
+    .dark .tool-step.failed, .dark .tool-step.cancelled { color: #f87171; }
     .inline-error {
       margin: 0 0.75rem 0.75rem;
     }
@@ -517,38 +607,174 @@
         return { bubble: bubble, textSpan: textSpan, cursor: cursor, toolStepsEl: toolStepsEl, toolMap: {} };
       }
 
+      function formatElapsed(ms) {
+        if (ms < 1000) return Math.round(ms) + 'ms';
+        return (ms / 1000).toFixed(1) + 's';
+      }
+
+      function clearToolTimers(step) {
+        if (step.execTimer) { clearTimeout(step.execTimer); step.execTimer = null; }
+        if (step.elapsedTimer) { clearInterval(step.elapsedTimer); step.elapsedTimer = null; }
+      }
+
+      function setToolStageDots(step, stage) {
+        var order = { calling: 0, executing: 1, done: 2, failed: 2, cancelled: -1 };
+        var idx = order[stage];
+        step.dots.forEach(function (dot, i) {
+          dot.className = 'stage-dot';
+          if (idx === -1) return;
+          if (i < idx || stage === 'done') dot.classList.add('completed');
+          else if (i === idx) dot.classList.add('active');
+        });
+      }
+
+      function setToolIcon(step, stage) {
+        if (stage === 'calling') {
+          step.icon.innerHTML = '<span class="tool-pulse"></span>';
+        } else if (stage === 'executing') {
+          step.icon.innerHTML = '<span class="tool-spinner"></span>';
+        } else if (stage === 'done') {
+          step.icon.innerHTML = '<svg class="tool-check" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+        } else {
+          step.icon.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+        }
+      }
+
+      function setToolState(step, stage, toolName) {
+        step.state = stage;
+        step.el.className = 'tool-step ' + stage;
+        setToolIcon(step, stage);
+        setToolStageDots(step, stage);
+        if (stage === 'calling') {
+          step.label.textContent = 'Calling ' + toolName + '…';
+        } else if (stage === 'executing') {
+          step.label.textContent = 'Executing ' + toolName + '…';
+        } else if (stage === 'done') {
+          step.label.textContent = 'Done · ' + toolName;
+        } else if (stage === 'failed') {
+          step.label.textContent = 'Failed · ' + toolName;
+        } else if (stage === 'cancelled') {
+          step.label.textContent = 'Stopped · ' + toolName;
+        }
+      }
+
+      function createToolStep(assistant, key, toolName) {
+        var el = document.createElement('div');
+        el.className = 'tool-step calling';
+
+        var main = document.createElement('span');
+        main.className = 'tool-step-main';
+
+        var icon = document.createElement('span');
+        icon.className = 'tool-icon';
+
+        var label = document.createElement('span');
+        label.className = 'tool-name';
+
+        main.appendChild(icon);
+        main.appendChild(label);
+
+        var right = document.createElement('span');
+        right.className = 'tool-step-right';
+
+        var stages = document.createElement('span');
+        stages.className = 'tool-stages';
+        stages.title = 'Calling → Executing → Done';
+        var dots = [0, 1, 2].map(function () {
+          var d = document.createElement('span');
+          d.className = 'stage-dot';
+          stages.appendChild(d);
+          return d;
+        });
+
+        var duration = document.createElement('span');
+        duration.className = 'tool-duration';
+
+        right.appendChild(stages);
+        right.appendChild(duration);
+
+        el.appendChild(main);
+        el.appendChild(right);
+        assistant.toolStepsEl.appendChild(el);
+
+        var step = {
+          el: el,
+          icon: icon,
+          label: label,
+          dots: dots,
+          duration: duration,
+          name: toolName,
+          state: 'new',
+          startedAt: performance.now(),
+          execTimer: null,
+          elapsedTimer: null
+        };
+        assistant.toolMap[key] = step;
+        return step;
+      }
+
       function updateToolStep(assistant, toolEvent) {
-        if (!assistant || !assistant.toolStepsEl) return;
+        if (!assistant || !assistant.toolStepsEl || !toolEvent) return;
+        var toolName = toolEvent.name || 'tool';
+        var key = toolEvent.id || toolName;
         assistant.toolStepsEl.classList.remove('hidden');
-        var key = toolEvent.id || toolEvent.name;
+
         var step = assistant.toolMap[key];
         if (!step) {
-          step = document.createElement('div');
-          step.className = 'tool-step running';
-          var dot = document.createElement('span');
-          dot.className = 'tool-dot';
-          var label = document.createElement('span');
-          step.appendChild(dot);
-          step.appendChild(label);
-          assistant.toolStepsEl.appendChild(step);
-          assistant.toolMap[key] = { el: step, label: label };
-          step = assistant.toolMap[key];
+          step = createToolStep(assistant, key, toolName);
         }
+
         if (toolEvent.phase === 'STARTED') {
-          step.el.className = 'tool-step running';
-          step.label.textContent = 'Calling tool ' + toolEvent.name + '…';
-          setTimeout(function () {
-            if (step.el.classList.contains('running')) {
-              step.label.textContent = 'Running tool ' + toolEvent.name + '…';
+          if (step.state === 'done' || step.state === 'failed') return;
+          clearToolTimers(step);
+          step.startedAt = performance.now();
+          setToolState(step, 'calling', toolName);
+          step.duration.textContent = '0ms';
+          statusText.textContent = 'Calling ' + toolName + '…';
+
+          step.execTimer = setTimeout(function () {
+            if (step.state === 'calling') {
+              setToolState(step, 'executing', toolName);
+              statusText.textContent = 'Executing ' + toolName + '…';
             }
-          }, 250);
-          statusText.textContent = 'Running tool ' + toolEvent.name + '…';
+          }, 220);
+
+          step.elapsedTimer = setInterval(function () {
+            if (step.state === 'calling' || step.state === 'executing') {
+              step.duration.textContent = formatElapsed(performance.now() - step.startedAt);
+            } else {
+              clearToolTimers(step);
+            }
+          }, 120);
         } else if (toolEvent.phase === 'COMPLETED') {
-          step.el.className = 'tool-step done';
-          step.label.textContent = 'Done ' + toolEvent.name;
+          clearToolTimers(step);
+          var elapsed = performance.now() - step.startedAt;
+          var failed = typeof toolEvent.responseData === 'string' &&
+            toolEvent.responseData.indexOf('Unable to ') === 0;
+          setToolState(step, failed ? 'failed' : 'done', toolName);
+          step.duration.textContent = formatElapsed(elapsed);
           statusText.textContent = 'Streaming…';
         }
         messagesEl.scrollTop = messagesEl.scrollHeight;
+      }
+
+      function finalizeToolSteps(assistant, endState) {
+        if (!assistant || !assistant.toolMap) return;
+        Object.keys(assistant.toolMap).forEach(function (key) {
+          var step = assistant.toolMap[key];
+          clearToolTimers(step);
+          if (step.state === 'calling' || step.state === 'executing') {
+            setToolState(step, endState, step.name);
+            step.duration.textContent = formatElapsed(performance.now() - step.startedAt);
+          }
+        });
+      }
+
+      function addPillOnce(pills, value) {
+        if (pills.indexOf(value) === -1) {
+          pills.push(value);
+          setMeta(pills);
+        }
       }
 
       async function readProblemDetail(res) {
@@ -567,7 +793,10 @@
         clearError();
         setBusy(true, 'Creating session…');
         try {
-          var res = await fetch('/api/chat/session', { method: 'POST' });
+          var res = await fetch('/api/chat/session', {
+            method: 'POST',
+            headers: { 'X-API-Version': 'v1' }
+          });
           if (!res.ok) throw new Error(await readProblemDetail(res));
           var data = await res.json();
           convInput.value = data.conversationId || '';
@@ -604,7 +833,10 @@
           try {
             var res = await fetch('/api/chat', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                'X-API-Version': 'v1'
+              },
               body: JSON.stringify({ message: message, conversationId: conversationId })
             });
             if (!res.ok) throw new Error(await readProblemDetail(res));
@@ -613,8 +845,10 @@
             setMeta(['mode: sync', Math.round(performance.now() - started) + 'ms']);
             setBusy(false, 'Done');
           } catch (err) {
-            showError(err.message || 'Request failed.');
-            setBusy(false, 'Error');
+            var errMsg = err.message || 'Request failed.';
+            showError(errMsg);
+            var isGuardrail = errMsg.indexOf('GUARDRAIL_VIOLATION') !== -1;
+            setBusy(false, isGuardrail ? 'Blocked' : 'Error');
           }
           return;
         }
@@ -629,7 +863,8 @@
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'Accept': 'text/event-stream'
+              'Accept': 'text/event-stream',
+              'X-API-Version': 'v1'
             },
             body: JSON.stringify({ message: message, conversationId: conversationId }),
             signal: activeController.signal
@@ -649,6 +884,62 @@
           var reader = streamRes.body.getReader();
           var decoder = new TextDecoder();
           var buffer = '';
+          var streamOutcome = 'completed';
+
+          function processFrame(frame) {
+            if (!frame || !frame.trim()) return;
+            var eventName = 'message';
+            var dataLines = [];
+            frame.split(/\r?\n/).forEach(function (line) {
+              if (line.startsWith(':')) return;
+              if (line.startsWith('event:')) eventName = line.slice(6).trim();
+              else if (line.startsWith('data:')) dataLines.push(line.slice(5).replace(/^ /, ''));
+            });
+            if (eventName === 'done') {
+              finalizeToolSteps(assistant, 'done');
+              return;
+            }
+            if (eventName === 'stream-error') {
+              streamOutcome = 'error';
+              finalizeToolSteps(assistant, 'failed');
+              showError('Stream failed on server.');
+            } else if (eventName === 'guardrail' && dataLines.length > 0) {
+              streamOutcome = 'blocked';
+              finalizeToolSteps(assistant, 'cancelled');
+              try {
+                var guard = JSON.parse(dataLines.join('\n'));
+                var guardMsg = '[' + (guard.phase || 'GUARDRAIL') + '] ' + (guard.detail || 'Blocked by safety policy.');
+                showError(guardMsg);
+                assistant.bubble.classList.add('guardrail-blocked');
+                if (!accumulated) {
+                  assistant.textSpan.textContent = guardMsg;
+                }
+                addPillOnce(pills, 'guardrail: blocked');
+              } catch (ignored) {}
+            } else if (eventName === 'tool' && dataLines.length > 0) {
+              try {
+                var toolEvent = JSON.parse(dataLines.join('\n'));
+                updateToolStep(assistant, toolEvent);
+              } catch (ignored) {}
+            } else if (eventName === 'chunk' && dataLines.length > 0) {
+              if (streamOutcome === 'blocked') return;
+              var chunkText = dataLines.join('\n');
+              if (chunkText.indexOf('Input security validation failed:') !== -1 ||
+                  chunkText.indexOf('Output security validation failed:') !== -1 ||
+                  chunkText.indexOf('Security validation failed:') !== -1) {
+                streamOutcome = 'blocked';
+                finalizeToolSteps(assistant, 'cancelled');
+                accumulated = chunkText;
+                assistant.textSpan.textContent = accumulated;
+                assistant.bubble.classList.add('guardrail-blocked');
+                addPillOnce(pills, 'guardrail: blocked');
+              } else {
+                accumulated += chunkText;
+                assistant.textSpan.textContent = accumulated;
+              }
+              messagesEl.scrollTop = messagesEl.scrollHeight;
+            }
+          }
 
           while (true) {
             var step = await reader.read();
@@ -656,60 +947,20 @@
             buffer += decoder.decode(step.value, { stream: true });
             var frames = buffer.split(/\r?\n\r?\n/);
             buffer = frames.pop() || '';
-
-            frames.forEach(function (frame) {
-              var eventName = 'message';
-              var dataLines = [];
-              frame.split(/\r?\n/).forEach(function (line) {
-                if (line.startsWith('event:')) eventName = line.slice(6).trim();
-                else if (line.startsWith('data:')) dataLines.push(line.slice(5).replace(/^ /, ''));
-              });
-              if (eventName === 'stream-error') {
-                showError('Stream failed on server.');
-              } else if (eventName === 'guardrail' && dataLines.length > 0) {
-                try {
-                  var guard = JSON.parse(dataLines.join('\n'));
-                  var guardMsg = '[' + (guard.phase || 'GUARDRAIL') + '] ' + (guard.detail || 'Blocked by safety policy.');
-                  showError(guardMsg);
-                  if (!accumulated) {
-                    assistant.textSpan.textContent = guardMsg;
-                    assistant.bubble.style.borderColor = 'rgb(239 68 68 / 0.30)';
-                    assistant.bubble.style.background = 'rgb(239 68 68 / 0.10)';
-                  }
-                  pills.push('guardrail: blocked');
-                  setMeta(pills);
-                } catch (ignored) {}
-              } else if (eventName === 'tool' && dataLines.length > 0) {
-                try {
-                  var toolEvent = JSON.parse(dataLines.join('\n'));
-                  updateToolStep(assistant, toolEvent);
-                } catch (ignored) {}
-              } else if (eventName === 'chunk' && dataLines.length > 0) {
-                var chunkText = dataLines.join('\n');
-                if (chunkText.indexOf('Input security validation failed:') !== -1 ||
-                    chunkText.indexOf('Output security validation failed:') !== -1 ||
-                    chunkText.indexOf('Security validation failed:') !== -1) {
-                  accumulated = 'Security validation failed: Request violates safety policies.';
-                  assistant.textSpan.textContent = accumulated;
-                  assistant.bubble.classList.add('guardrail-blocked');
-                  if (pills.indexOf('guardrail: blocked') === -1) {
-                    pills.push('guardrail: blocked');
-                    setMeta(pills);
-                  }
-                } else {
-                  accumulated += chunkText;
-                  assistant.textSpan.textContent = accumulated;
-                }
-                messagesEl.scrollTop = messagesEl.scrollHeight;
-              }
-            });
+            frames.forEach(processFrame);
+          }
+          buffer += decoder.decode();
+          if (buffer.trim()) {
+            buffer.split(/\r?\n\r?\n/).forEach(processFrame);
           }
 
+          finalizeToolSteps(assistant, streamOutcome === 'completed' ? 'done' : 'cancelled');
           if (assistant.cursor) assistant.cursor.remove();
           pills.push(Math.round(performance.now() - started) + 'ms');
           setMeta(pills);
-          setBusy(false, 'Completed');
+          setBusy(false, streamOutcome === 'blocked' ? 'Blocked' : (streamOutcome === 'error' ? 'Error' : 'Completed'));
         } catch (err) {
+          finalizeToolSteps(assistant, 'cancelled');
           if (assistant.cursor) assistant.cursor.remove();
           if (err.name === 'AbortError') {
             setBusy(false, 'Stopped');

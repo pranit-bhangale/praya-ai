@@ -20,4 +20,10 @@ public record AiProperties(
         @Positive @DefaultValue("20") int compactionTriggerTurns,
         @Positive @DefaultValue("10") int compactionLastTurns
 ) {
+    public AiProperties {
+        if (compactionLastTurns >= compactionTriggerTurns) {
+            throw new IllegalArgumentException(
+                    "compaction-last-turns must be less than compaction-trigger-turns");
+        }
+    }
 }

@@ -61,7 +61,8 @@ public class SecurityConfiguration {
                 "/login.html",
                 "/logout",
                 "/logout.html",
-                "/auth.css"
+                "/auth.css",
+                "/api/chat/prompts"
         };
     }
 

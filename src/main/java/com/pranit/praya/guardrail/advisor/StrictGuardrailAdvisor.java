@@ -111,6 +111,11 @@ public class StrictGuardrailAdvisor implements CallAdvisor, StreamAdvisor, Order
         final GuardrailResult inputResult = this.guardrailService.evaluate(input, ValidationPhase.INPUT);
         if (!inputResult.valid()) {
             log.warn("[GUARDRAIL] [INPUT-BLOCKED] Pre-stream violation: {}", inputResult.getFirstViolationMessage());
+            if (this.properties.strictMode()) {
+                return Flux.error(new GuardrailViolationException(
+                        ValidationPhase.INPUT, inputResult.violations(), inputResult.getFirstViolationMessage()
+                ));
+            }
             return Flux.just(createFallbackResponse(request, inputResult.getFirstViolationMessage()));
         }
         // 2. Stream chunks with per-subscription buffered output inspection (short-circuits on first violation)
@@ -128,6 +133,11 @@ public class StrictGuardrailAdvisor implements CallAdvisor, StreamAdvisor, Order
                             if (!outputResult.valid()) {
                                 blocked.set(true);
                                 log.warn("[GUARDRAIL] [OUTPUT-BLOCKED] Streaming buffer violation: {}", outputResult.getFirstViolationMessage());
+                                if (this.properties.strictMode()) {
+                                    return Flux.error(new GuardrailViolationException(
+                                            ValidationPhase.OUTPUT, outputResult.violations(), outputResult.getFirstViolationMessage()
+                                    ));
+                                }
                                 return Flux.just(createFallbackResponse(request, outputResult.getFirstViolationMessage()));
                             }
                         }
