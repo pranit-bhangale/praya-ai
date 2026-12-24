@@ -1,6 +1,7 @@
 package com.pranit.praya.source.tool;
 
 import com.pranit.praya.shared.ai.AiTool;
+import com.pranit.praya.shared.ai.ToolDisplayName;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
@@ -15,12 +16,7 @@ import java.util.Objects;
 public class ProjectTools implements AiTool {
 
     private static final String DIRECTORY = "projects";
-    private static final List<String> OVERVIEW_CANDIDATES = List.of(
-            "projects/overview.md",
-            "projects/index.md",
-            "projects.json",
-            "projects.md"
-    );
+    private static final List<String> OVERVIEW_CANDIDATES = List.of("overview.md", "index.md");
 
     private final PortfolioContentHelper contentHelper;
 
@@ -30,28 +26,73 @@ public class ProjectTools implements AiTool {
 
     @Tool(
             name = "projects_overview",
-            description = "Returns an overview and list of Pranit's software projects."
+            description = """
+                    Return an overview and catalog of all software projects built by Pranit.
+
+                    Use when:
+                    - The user asks what projects Pranit has built, wants a portfolio project list, or asks for an overview of his work.
+                    - You need to discover valid project names or slugs before looking up a specific project.
+
+                    Do NOT use when:
+                    - The user asks for full details of one named project (use project_by_name instead).
+                    - The user asks to filter projects by a specific language, framework, or technology (use projects_by_language instead).
+
+                    Behavior:
+                    - Returns the overview file if available, or a JSON list of project entries.
+                    - Returns an unavailable or empty message if no projects are found; never invent project names or details.
+                    """
     )
+    @ToolDisplayName("Projects overview")
     public String projectsOverview() {
         return contentHelper.overview(DIRECTORY, OVERVIEW_CANDIDATES, "projects");
     }
 
     @Tool(
             name = "project_by_name",
-            description = "Fetches detailed information for a specific project by its name or slug (for example 'praya-ai')."
+            description = """
+                    Fetch detailed information for one specific project built by Pranit.
+
+                    Use when:
+                    - The user asks about a specific project by name, title, or slug (for example "praya-ai").
+                    - The user wants architecture, features, design, or implementation details for one named project.
+
+                    Do NOT use when:
+                    - The user wants a list of all projects (use projects_overview instead).
+                    - The user wants to search or filter projects by programming language or framework (use projects_by_language instead).
+
+                    Behavior:
+                    - Performs an exact slug match first, then a partial match against project files.
+                    - Returns a "No project found" or "Unable to fetch" message when unavailable; do not fabricate missing details.
+                    """
     )
+    @ToolDisplayName("Project details")
     public String projectByName(
-            @ToolParam(description = "Name or slug of the project to look up.") final String name
+            @ToolParam(description = "Exact or partial name, title, or slug of the project to look up (for example 'praya-ai').") final String name
     ) {
         return contentHelper.findByName(DIRECTORY, name, "project");
     }
 
     @Tool(
             name = "projects_by_language",
-            description = "Finds projects built with a specific programming language or technology (for example 'Java', 'Spring Boot', 'TypeScript')."
+            description = """
+                    Find Pranit's projects built with a specific programming language, framework, or technology.
+
+                    Use when:
+                    - The user asks which projects use a technology (for example "Java", "Spring Boot", "TypeScript", "Python").
+                    - The user asks about Pranit's project work in a particular technical stack.
+
+                    Do NOT use when:
+                    - The user asks for all projects without a technology filter (use projects_overview instead).
+                    - The user asks for details of one specific named project (use project_by_name instead).
+
+                    Behavior:
+                    - Searches project filenames and file contents case-insensitively.
+                    - Returns a "No projects found" message if nothing matches; never assume a technology is used without tool evidence.
+                    """
     )
+    @ToolDisplayName("Projects by technology")
     public String projectsByLanguage(
-            @ToolParam(description = "Programming language or technology to filter projects by.") final String language
+            @ToolParam(description = "Programming language, framework, or technology keyword to filter projects by (for example 'Java', 'Spring Boot').") final String language
     ) {
         return contentHelper.findByKeyword(DIRECTORY, language, "projects", "language");
     }

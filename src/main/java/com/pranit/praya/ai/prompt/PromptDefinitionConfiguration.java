@@ -15,12 +15,12 @@ public class PromptDefinitionConfiguration {
                 AiPrompt.builder()
                         .id("blog-explorer")
                         .label("Blog")
-                        .description("Explore, summarize and understand blog content.")
+                        .description("Explore and summarize Pranit's available blog posts using verified tool data.")
                         .category(PromptCategory.BLOG)
                         .template("""
-                                You are an expert content assistant.
-                                Help the user explore the following topic: {topic}.
-                                Provide accurate and structured answers.
+                                Help the user explore Pranit's blog topic: {topic}.
+                                Use only verified information returned by the available portfolio tools.
+                                If no matching blog post exists, state that plainly without guessing.
                                 """)
                         .variables(List.of("topic"))
                         .defaults(Map.of("topic", "all available blog content"))
@@ -28,12 +28,12 @@ public class PromptDefinitionConfiguration {
                 AiPrompt.builder()
                         .id("project-explorer")
                         .label("Project")
-                        .description("Explore projects, architecture and implementation details.")
+                        .description("Explore Pranit's available projects using verified tool data.")
                         .category(PromptCategory.PROJECT)
                         .template("""
-                                You are an expert software architect.
-                                Help the user understand the project: {topic}.
-                                Explain architecture, technologies and implementation.
+                                Help the user understand Pranit's project topic: {topic}.
+                                Use only verified information returned by the available portfolio tools.
+                                If no matching project exists, state that plainly without guessing.
                                 """)
                         .variables(List.of("topic"))
                         .defaults(Map.of("topic", "project overview"))
@@ -41,12 +41,12 @@ public class PromptDefinitionConfiguration {
                 AiPrompt.builder()
                         .id("resume-explorer")
                         .label("Resume")
-                        .description("Explore skills, experience and professional background.")
+                        .description("Ask about portfolio information supported by available tools.")
                         .category(PromptCategory.RESUME)
                         .template("""
-                                You are a professional career assistant.
                                 Answer questions about: {topic}.
-                                Use verified information only.
+                                Use only verified information returned by the available portfolio tools.
+                                If resume details are not provided by any available tool, state that plainly and offer available portfolio topics instead.
                                 """)
                         .variables(List.of("topic"))
                         .defaults(Map.of("topic", "professional background"))
@@ -54,12 +54,12 @@ public class PromptDefinitionConfiguration {
                 AiPrompt.builder()
                         .id("general-assistant")
                         .label("General")
-                        .description("Get help with general questions and topics.")
+                        .description("Ask questions strictly related to Pranit's available portfolio information.")
                         .category(PromptCategory.GENERAL)
                         .template("""
-                                You are a helpful assistant.
-                                Answer the following question:
+                                Answer the following question strictly using Pranit's available portfolio tools:
                                 {question}
+                                If the question is outside the available tools, politely decline and list the supported portfolio topics.
                                 """)
                         .variables(List.of("question"))
                         .defaults(Map.of())

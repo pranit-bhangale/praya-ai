@@ -3,6 +3,7 @@ package com.pranit.praya.ai.service;
 import com.pranit.praya.ai.model.AiConstants;
 import com.pranit.praya.ai.model.ChatResponse;
 import com.pranit.praya.ai.tool.ToolCallObservingAdvisor;
+import com.pranit.praya.ai.tool.ToolRegistry;
 import com.pranit.praya.guardrail.exception.GuardrailViolationException;
 import com.pranit.praya.shared.exception.ResourceNotFoundException;
 import com.pranit.praya.shared.json.JsonSupport;
@@ -47,15 +48,18 @@ public class ChatServiceImpl implements ChatService {
     private final ChatClient chatClient;
     private final SessionService sessionService;
     private final SseStreamer sseStreamer;
+    private final ToolRegistry toolRegistry;
 
     public ChatServiceImpl(
             @Qualifier("chatClient") final ChatClient chatClient,
             final SessionService sessionService,
-            final SseStreamer sseStreamer
+            final SseStreamer sseStreamer,
+            final ToolRegistry toolRegistry
     ) {
         this.chatClient = Objects.requireNonNull(chatClient, "chatClient must not be null");
         this.sessionService = Objects.requireNonNull(sessionService, "sessionService must not be null");
         this.sseStreamer = Objects.requireNonNull(sseStreamer, "sseStreamer must not be null");
+        this.toolRegistry = Objects.requireNonNull(toolRegistry, "toolRegistry must not be null");
     }
 
     @Override
@@ -72,7 +76,11 @@ public class ChatServiceImpl implements ChatService {
         final String validSessionId = requireExistingSession(conversationId);
         final ConcurrentLinkedQueue<SseEventBuilder> toolEvents = new ConcurrentLinkedQueue<>();
         final ToolCallObservingAdvisor observer = new ToolCallObservingAdvisor(event ->
-                toolEvents.add(SseEmitter.event().name(EVENT_TOOL).data(JsonSupport.write(event))));
+                toolEvents.add(SseEmitter.event()
+                        .name(EVENT_TOOL)
+                        .data(JsonSupport.write(event))),
+                toolRegistry::resolveDisplayName
+        );
         final AtomicReference<Stream<String>> activeStream = new AtomicReference<>();
         final ResponseEntity<SseEmitter> response = sseStreamer.streamOf(() -> {
                     final Stream<String> tokenStream = chatClient.prompt()

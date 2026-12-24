@@ -77,7 +77,7 @@ public class AiConfiguration {
         advisors.addAll(sessionAdvisors);
         advisors.add(toolSearchAdvisorBuilder.build());
         final ChatClient.Builder configured = builder
-                .defaultSystem(AiConstants.SYSTEM_PROMPT)
+                .defaultSystem(AiConstants.buildSystemPrompt(toolRegistry.buildCapabilityList()))
                 .defaultAdvisors(advisors);
         final Object[] tools = toolRegistry.tools();
         if (tools.length > 0) configured.defaultTools(tools);

@@ -24,7 +24,11 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class PortfolioToolsTest {
@@ -69,30 +73,56 @@ class PortfolioToolsTest {
     }
 
     @Test
-    void featureToolsQueryProjectsBlogsAndContactGracefully() throws Exception {
+    void featureToolsSupportFolderMetaYamlMarkdownAndCacheReads() throws Exception {
         final GitHubApiClient client = mock(GitHubApiClient.class);
-        when(client.getFileContent(anyString()))
-                .thenThrow(new ExternalApiException(HttpStatus.NOT_FOUND, "not found", null));
+        doThrow(new ExternalApiException(HttpStatus.NOT_FOUND, "not found", null))
+                .when(client).getFileContent(anyString());
 
-        // Projects
+        // Projects (folder-per-item layout matching portfolio-data repo)
         when(client.listDirectory("projects")).thenReturn(List.of(
-                Map.of("name", "praya-ai.md", "path", "projects/praya-ai.md", "type", "file"),
-                Map.of("name", "notes-app.md", "path", "projects/notes-app.md", "type", "file")
+                Map.of("name", "praya-ai", "path", "projects/praya-ai", "type", "dir"),
+                Map.of("name", "notes-app", "path", "projects/notes-app", "type", "dir")
         ));
-        when(client.getFileContent("projects/praya-ai.md")).thenReturn("# Praya AI\nBuilt with Java and Spring Boot");
-        when(client.getFileContent("projects/notes-app.md")).thenReturn("# Notes App\nBuilt with TypeScript");
+        when(client.listDirectory("projects/praya-ai")).thenReturn(List.of(
+                Map.of("name", "meta.yaml", "path", "projects/praya-ai/meta.yaml", "type", "file"),
+                Map.of("name", "project.md", "path", "projects/praya-ai/project.md", "type", "file")
+        ));
+        when(client.listDirectory("projects/notes-app")).thenReturn(List.of(
+                Map.of("name", "meta.yaml", "path", "projects/notes-app/meta.yaml", "type", "file"),
+                Map.of("name", "project.md", "path", "projects/notes-app/project.md", "type", "file")
+        ));
+        doReturn("title: Praya AI\ntags: [Java, Spring Boot]")
+                .when(client).getFileContent("projects/praya-ai/meta.yaml");
+        doReturn("# Praya AI\nBuilt with Java and Spring Boot")
+                .when(client).getFileContent("projects/praya-ai/project.md");
+        doReturn("title: Notes App\ntags: [TypeScript]")
+                .when(client).getFileContent("projects/notes-app/meta.yaml");
+        doReturn("# Notes App\nBuilt with TypeScript")
+                .when(client).getFileContent("projects/notes-app/project.md");
 
-        // Blogs
+        // Blogs (folder-per-item layout)
         when(client.listDirectory("blogs")).thenReturn(List.of(
-                Map.of("name", "spring-boot.md", "path", "blogs/spring-boot.md", "type", "file")
+                Map.of(
+                        "name", "Building Production AI Agents with Spring AI",
+                        "path", "blogs/Building Production AI Agents with Spring AI",
+                        "type", "dir"
+                )
         ));
-        when(client.getFileContent("blogs/spring-boot.md")).thenReturn("# Spring Boot Tips");
+        when(client.listDirectory("blogs/Building Production AI Agents with Spring AI")).thenReturn(List.of(
+                Map.of("name", "meta.yaml", "path", "blogs/Building Production AI Agents with Spring AI/meta.yaml", "type", "file"),
+                Map.of("name", "blog.md", "path", "blogs/Building Production AI Agents with Spring AI/blog.md", "type", "file")
+        ));
+        doReturn("title: Building Production AI Agents with Spring AI\ntags: [Spring AI]")
+                .when(client).getFileContent("blogs/Building Production AI Agents with Spring AI/meta.yaml");
+        doReturn("# Spring AI Agents Guide")
+                .when(client).getFileContent("blogs/Building Production AI Agents with Spring AI/blog.md");
 
-        // Contact
+        // Contact (flat file layout still supported)
         when(client.listDirectory("contact")).thenReturn(List.of(
                 Map.of("name", "linkedin.md", "path", "contact/linkedin.md", "type", "file")
         ));
-        when(client.getFileContent("contact/linkedin.md")).thenReturn("LinkedIn: https://linkedin.com/in/pranit");
+        doReturn("LinkedIn: https://linkedin.com/in/pranit")
+                .when(client).getFileContent("contact/linkedin.md");
 
         final Class<?> helperClass = Class.forName("com.pranit.praya.source.tool.PortfolioContentHelper");
         final Constructor<?> helperCtor = helperClass.getDeclaredConstructor(GitHubApiClient.class);
@@ -103,15 +133,28 @@ class PortfolioToolsTest {
         final BlogTools blogTools = BlogTools.class.getDeclaredConstructor(helperClass).newInstance(helper);
         final ContactTools contactTools = ContactTools.class.getDeclaredConstructor(helperClass).newInstance(helper);
 
-        assertThat(projectTools.projectsOverview()).contains("praya-ai.md").contains("notes-app.md");
-        assertThat(projectTools.projectByName("Praya AI")).contains("Built with Java and Spring Boot");
-        assertThat(projectTools.projectsByLanguage("Java")).contains("praya-ai").doesNotContain("notes-app");
+        // Zero speculative 404 calls on overview
+        assertThat(projectTools.projectsOverview()).contains("praya-ai").contains("notes-app");
+        assertThat(projectTools.projectByName("Praya AI"))
+                .contains("title: Praya AI")
+                .contains("Built with Java and Spring Boot");
+        assertThat(projectTools.projectsByLanguage("Java"))
+                .contains("praya-ai")
+                .doesNotContain("notes-app");
         assertThat(projectTools.projectByName("missing-project")).contains("No project found");
 
-        assertThat(blogTools.blogsOverview()).contains("spring-boot.md");
-        assertThat(blogTools.blogByName("Spring Boot")).isEqualTo("# Spring Boot Tips");
+        assertThat(blogTools.blogsOverview()).contains("Building Production AI Agents with Spring AI");
+        assertThat(blogTools.blogByName("AI Agents"))
+                .contains("tags: [Spring AI]")
+                .contains("# Spring AI Agents Guide");
 
-        assertThat(contactTools.contactOverview()).contains("linkedin.md");
+        assertThat(contactTools.contactOverview()).contains("linkedin");
         assertThat(contactTools.contactByName("linkedin")).contains("https://linkedin.com/in/pranit");
+
+        // Verify in-memory cache reused directory and file reads across overview + lookup + keyword search
+        verify(client, times(1)).listDirectory("projects");
+        verify(client, times(1)).listDirectory("projects/praya-ai");
+        verify(client, times(1)).getFileContent("projects/praya-ai/meta.yaml");
+        verify(client, times(1)).getFileContent("projects/praya-ai/project.md");
     }
 }

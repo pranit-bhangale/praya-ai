@@ -19,10 +19,12 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * Per-request Spring AI advisor observing intermediate tool invocations and completions
- * inside the tool-calling loop.
+ * inside the tool-calling loop. Translates raw internal tool names into human-readable
+ * display names exclusively when emitting {@link ToolCallEvent} payloads.
  */
 @Slf4j
 public class ToolCallObservingAdvisor implements CallAdvisor, StreamAdvisor {
@@ -30,11 +32,19 @@ public class ToolCallObservingAdvisor implements CallAdvisor, StreamAdvisor {
     public static final int ORDER = ToolCallingAdvisor.DEFAULT_ORDER + 100;
 
     private final Consumer<ToolCallEvent> listener;
+    private final Function<String, String> displayNameResolver;
     private final Set<String> started = ConcurrentHashMap.newKeySet();
     private final Set<String> completed = ConcurrentHashMap.newKeySet();
 
     public ToolCallObservingAdvisor(final Consumer<ToolCallEvent> listener) {
+        this(listener, Function.identity());
+    }
+
+    public ToolCallObservingAdvisor(
+            final Consumer<ToolCallEvent> listener, final Function<String, String> displayNameResolver
+    ) {
         this.listener = Objects.requireNonNull(listener, "listener must not be null");
+        this.displayNameResolver = Objects.requireNonNull(displayNameResolver, "displayNameResolver must not be null");
     }
 
     @Override
@@ -58,13 +68,16 @@ public class ToolCallObservingAdvisor implements CallAdvisor, StreamAdvisor {
                             && this.completed.add(id);
                 })
                 .forEach(response -> {
-                    final String id = resolveId(response.id(), response.name());
+                    final String rawName = response.name();
+                    final String id = resolveId(response.id(), rawName);
+                    final String displayName = this.displayNameResolver.apply(rawName);
                     final String responseData = response.responseData();
                     final int payloadChars = responseData.length();
-                    log.info("[AI-AGENT] [TOOL-COMPLETED] tool={}, payloadChars={}", response.name(), payloadChars);
+                    log.info("[AI-AGENT] [TOOL-COMPLETED] tool={}, displayName={}, payloadChars={}",
+                            rawName, displayName, payloadChars);
                     this.listener.accept(ToolCallEvent.builder()
                             .id(id)
-                            .name(response.name())
+                            .name(displayName)
                             .phase(ToolCallEvent.Phase.COMPLETED)
                             .responseData(responseData)
                             .build());
@@ -80,11 +93,13 @@ public class ToolCallObservingAdvisor implements CallAdvisor, StreamAdvisor {
                 .filter(toolCall -> StringUtils.hasText(toolCall.name()))
                 .filter(toolCall -> this.started.add(resolveId(toolCall.id(), toolCall.name())))
                 .forEach(toolCall -> {
-                    final String id = resolveId(toolCall.id(), toolCall.name());
-                    log.info("[AI-AGENT] [TOOL-STARTED] tool={}", toolCall.name());
+                    final String rawName = toolCall.name();
+                    final String id = resolveId(toolCall.id(), rawName);
+                    final String displayName = this.displayNameResolver.apply(rawName);
+                    log.info("[AI-AGENT] [TOOL-STARTED] tool={}, displayName={}", rawName, displayName);
                     this.listener.accept(ToolCallEvent.builder()
                             .id(id)
-                            .name(toolCall.name())
+                            .name(displayName)
                             .phase(ToolCallEvent.Phase.STARTED)
                             .build());
                 });

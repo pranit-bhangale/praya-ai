@@ -47,11 +47,16 @@ public class RestApiClient implements ApiClient {
             }
             return spec.retrieve().body(String.class);
         } catch (final RestClientResponseException ex) {
-            final HttpStatus status = HttpStatus.resolve(ex.getStatusCode().value());
+            final int statusCode = ex.getStatusCode().value();
+            final HttpStatus status = HttpStatus.resolve(statusCode);
             final HttpStatus resolved = status != null ? status : HttpStatus.BAD_GATEWAY;
-            log.warn("GET request to '{}' returned HTTP {}", uri, ex.getStatusCode().value());
+            if (resolved == HttpStatus.NOT_FOUND) {
+                log.debug("GET request to '{}' returned HTTP {}", uri, statusCode);
+            } else {
+                log.warn("GET request to '{}' returned HTTP {}", uri, statusCode);
+            }
             throw new ExternalApiException(
-                    resolved, "External GET API returned status " + ex.getStatusCode().value() + ".", ex
+                    resolved, "External GET API returned status " + statusCode + ".", ex
             );
         } catch (final RestClientException ex) {
             log.warn("GET request failed for URI '{}': {}", uri, ex.getMessage());

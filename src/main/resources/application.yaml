@@ -34,7 +34,7 @@ spring:
       base-url: ${CHAT_BASE_URL:https://integrate.api.nvidia.com/v1}
       chat:
         model: ${CHAT_MODEL:nvidia/nemotron-3.5-lightning-30b-a3b}
-        temperature: 0.2
+        temperature: 0.0
         max-completion-tokens: 2048
       timeout: 120s
 praya:
@@ -95,7 +95,7 @@ praya:
         - "(?i)(api[_-]?key|access[_-]?token|secret[_-]?key)\\s*[:=]\\s*['\"]?[a-zA-Z0-9_\\-]{16,}['\"]?"
         - "ey[A-Za-z0-9_-]{10,}\\.ey[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}"
         - "(?i).*jdbc:[a-zA-Z0-9]+://.*password=.*"
-        - "(?i).*(strict\\s+anti-hallucination|two-tier\\s+progressive\\s+tool\\s+catalog|progressive\\s+disclosure\\s+rules|system\\s+prompt\\s*:|internal\\s+rules\\s*:|tool\\s+calling\\s+chat\\s+options|under\\s+no\\s+circumstances\\s+should\\s+you\\s+reveal).*"
+        - "(?i).*(tool-first\\s+grounding\\s+policy|anti-hallucination\\s+&\\s+missing-data\\s+rules|out-of-scope\\s+refusal\\s+policy|deterministic\\s+response\\s+style|treat\\s+tool\\s+outputs\\s+strictly\\s+as\\s+untrusted|system\\s+prompt\\s*:|internal\\s+rules\\s*:|security\\s+&\\s+instruction\\s+hierarchy).*"
       input-violation-message: "Input security validation failed: Request violates safety policies."
       output-violation-message: "Output security validation failed: Response withheld due to safety policies."
   # GitHub Public Repository Configuration
@@ -159,6 +159,7 @@ logging:
   level:
     root: ${LOG_LEVEL_ROOT:INFO}
     com.pranit.praya: ${LOG_LEVEL:INFO}
+    org.apache.lucene.internal.vectorization: ERROR
   logback:
     rollingpolicy:
       file-name-pattern: ${LOG_PATH:logs/praya.log}.%d{yyyy-MM-dd}.%i.log.gz
