@@ -75,23 +75,31 @@ public class AiConfiguration {
     }
 
     /**
-     * Enables resolution fallback against registered {@link ToolRegistry} callbacks so that when
-     * {@code tool-search-advisor} is active across multi-turn sessions and the LLM re-invokes a tool
-     * name remembered from an earlier turn's history, {@link DefaultToolCallingManager} resolves and
-     * executes it instead of throwing {@code No ToolCallback found}.
+     * Builds {@link ToolCallback} instances once from {@link ToolRegistry} so both
+     * {@link #toolCallingManager} and {@link #chatClient} share the same callbacks with zero duplication.
+     */
+    @Bean
+    public List<ToolCallback> registeredToolCallbacks(ToolRegistry toolRegistry) {
+        final Object[] tools = toolRegistry.tools();
+        return tools.length == 0 ? List.of() : List.of(ToolCallbacks.from(tools));
+    }
+
+    /**
+     * Enables resolution fallback against registered {@link ToolCallback}s so that when
+     * {@code tool-search-advisor} (Lucene) discovers tools on an earlier turn in a session and
+     * the LLM invokes one directly on a later turn, {@link DefaultToolCallingManager} resolves
+     * and executes it immediately instead of throwing {@code No ToolCallback found}.
      */
     @Bean
     public ToolCallingManager toolCallingManager(
-            ToolRegistry toolRegistry,
+            List<ToolCallback> registeredToolCallbacks,
             ObjectProvider<ToolCallbackResolver> existingResolverProvider,
             ObjectProvider<ObservationRegistry> observationRegistryProvider,
             ObjectProvider<ToolExecutionExceptionProcessor> exceptionProcessorProvider
     ) {
         final List<ToolCallbackResolver> resolvers = new ArrayList<>();
-        final Object[] tools = toolRegistry.tools();
-        if (tools.length > 0) {
-            final List<ToolCallback> registeredCallbacks = List.of(ToolCallbacks.from(tools));
-            resolvers.add(new StaticToolCallbackResolver(registeredCallbacks));
+        if (!registeredToolCallbacks.isEmpty()) {
+            resolvers.add(new StaticToolCallbackResolver(registeredToolCallbacks));
         }
         final ToolCallbackResolver existingResolver = existingResolverProvider.getIfAvailable();
         if (existingResolver != null) {
@@ -117,7 +125,8 @@ public class AiConfiguration {
             StrictGuardrailAdvisor strictGuardrailAdvisor,
             List<Advisor> sessionAdvisors,
             ToolCallingAdvisor.Builder<?> toolSearchAdvisorBuilder,
-            ToolRegistry toolRegistry
+            ToolRegistry toolRegistry,
+            List<ToolCallback> registeredToolCallbacks
     ) {
         final List<Advisor> advisors = new ArrayList<>();
         advisors.add(strictGuardrailAdvisor);
@@ -126,8 +135,7 @@ public class AiConfiguration {
         final ChatClient.Builder configured = builder
                 .defaultSystem(AiConstants.buildSystemPrompt(toolRegistry.buildCapabilityList()))
                 .defaultAdvisors(advisors);
-        final Object[] tools = toolRegistry.tools();
-        if (tools.length > 0) configured.defaultTools(tools);
+        if (!registeredToolCallbacks.isEmpty()) configured.defaultTools(registeredToolCallbacks);
         return configured.build();
     }
 }
