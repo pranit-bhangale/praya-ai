@@ -44,6 +44,7 @@ public class ChatServiceImpl implements ChatService {
     public static final String EVENT_TOOL = "tool";
     public static final String EVENT_CHUNK = "chunk";
     public static final String EVENT_GUARDRAIL = "guardrail";
+    private static final String TOOL_SEARCH_SESSION_ID_KEY = "chat_memory_conversation_id";
 
     private final ChatClient chatClient;
     private final SessionService sessionService;
@@ -87,6 +88,7 @@ public class ChatServiceImpl implements ChatService {
                             .user(message)
                             .advisors(spec -> spec
                                     .param(SessionMemoryAdvisor.SESSION_ID_CONTEXT_KEY, validSessionId)
+                                    .param(TOOL_SEARCH_SESSION_ID_KEY, validSessionId)
                                     .advisors(observer))
                             .stream()
                             .content()
@@ -113,7 +115,9 @@ public class ChatServiceImpl implements ChatService {
         final String validSessionId = requireExistingSession(conversationId);
         final String reply = chatClient.prompt()
                 .user(message)
-                .advisors(spec -> spec.param(SessionMemoryAdvisor.SESSION_ID_CONTEXT_KEY, validSessionId))
+                .advisors(spec -> spec
+                        .param(SessionMemoryAdvisor.SESSION_ID_CONTEXT_KEY, validSessionId)
+                        .param(TOOL_SEARCH_SESSION_ID_KEY, validSessionId))
                 .call()
                 .content();
         return ChatResponse.builder()

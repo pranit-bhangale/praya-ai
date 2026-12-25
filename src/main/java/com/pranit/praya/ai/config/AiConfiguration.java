@@ -6,9 +6,12 @@ import com.pranit.praya.ai.model.RateLimitProperties;
 import com.pranit.praya.ai.tool.ToolRegistry;
 import com.pranit.praya.guardrail.advisor.StrictGuardrailAdvisor;
 import com.pranit.praya.shared.security.PublicEndpointProvider;
+import io.micrometer.observation.ObservationRegistry;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.ToolCallingAdvisor;
 import org.springframework.ai.chat.client.advisor.api.Advisor;
+import org.springframework.ai.model.tool.DefaultToolCallingManager;
+import org.springframework.ai.model.tool.ToolCallingManager;
 import org.springframework.ai.session.DefaultSessionService;
 import org.springframework.ai.session.InMemorySessionRepository;
 import org.springframework.ai.session.SessionRepository;
@@ -16,6 +19,13 @@ import org.springframework.ai.session.SessionService;
 import org.springframework.ai.session.advisor.SessionAdvisors;
 import org.springframework.ai.session.compaction.TurnCountTrigger;
 import org.springframework.ai.session.compaction.WindowCompactionStrategy;
+import org.springframework.ai.support.ToolCallbacks;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.ai.tool.execution.ToolExecutionExceptionProcessor;
+import org.springframework.ai.tool.resolution.DelegatingToolCallbackResolver;
+import org.springframework.ai.tool.resolution.StaticToolCallbackResolver;
+import org.springframework.ai.tool.resolution.ToolCallbackResolver;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -62,6 +72,43 @@ public class AiConfiguration {
                                 .lastTurns(properties.compactionLastTurns())
                                 .build())
                 .build();
+    }
+
+    /**
+     * Enables resolution fallback against registered {@link ToolRegistry} callbacks so that when
+     * {@code tool-search-advisor} is active across multi-turn sessions and the LLM re-invokes a tool
+     * name remembered from an earlier turn's history, {@link DefaultToolCallingManager} resolves and
+     * executes it instead of throwing {@code No ToolCallback found}.
+     */
+    @Bean
+    public ToolCallingManager toolCallingManager(
+            ToolRegistry toolRegistry,
+            ObjectProvider<ToolCallbackResolver> existingResolverProvider,
+            ObjectProvider<ObservationRegistry> observationRegistryProvider,
+            ObjectProvider<ToolExecutionExceptionProcessor> exceptionProcessorProvider
+    ) {
+        final List<ToolCallbackResolver> resolvers = new ArrayList<>();
+        final Object[] tools = toolRegistry.tools();
+        if (tools.length > 0) {
+            final List<ToolCallback> registeredCallbacks = List.of(ToolCallbacks.from(tools));
+            resolvers.add(new StaticToolCallbackResolver(registeredCallbacks));
+        }
+        final ToolCallbackResolver existingResolver = existingResolverProvider.getIfAvailable();
+        if (existingResolver != null) {
+            resolvers.add(existingResolver);
+        }
+        final DefaultToolCallingManager.Builder builder = DefaultToolCallingManager.builder()
+                .toolCallbackResolver(new DelegatingToolCallbackResolver(resolvers))
+                .resolutionFallbackEnabled(true);
+        final ObservationRegistry observationRegistry = observationRegistryProvider.getIfAvailable();
+        if (observationRegistry != null) {
+            builder.observationRegistry(observationRegistry);
+        }
+        final ToolExecutionExceptionProcessor exceptionProcessor = exceptionProcessorProvider.getIfAvailable();
+        if (exceptionProcessor != null) {
+            builder.toolExecutionExceptionProcessor(exceptionProcessor);
+        }
+        return builder.build();
     }
 
     @Bean("chatClient")

@@ -34,7 +34,7 @@ public class BlogTools implements AiTool {
                     - You need to discover valid blog titles or slugs before reading a specific post.
 
                     Do NOT use when:
-                    - The user asks to read or summarize one specific named blog post (use blog_by_name instead).
+                    - The user asks to read or summarize one specific named blog post (search for and use the specific blog post tool instead).
 
                     Behavior:
                     - Returns the blog overview file if available, or a JSON list of blog entries.
@@ -55,7 +55,7 @@ public class BlogTools implements AiTool {
                     - The user asks to read, explain, or summarize a specific blog post by title, name, or slug (for example "spring-boot").
 
                     Do NOT use when:
-                    - The user wants a list of all available blog posts (use blogs_overview instead).
+                    - The user wants a list of all available blog posts (search for and use the blog overview tool instead).
 
                     Behavior:
                     - Performs an exact slug match first, then a partial match against blog files.

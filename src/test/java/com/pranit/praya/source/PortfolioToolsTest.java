@@ -133,8 +133,13 @@ class PortfolioToolsTest {
         final BlogTools blogTools = BlogTools.class.getDeclaredConstructor(helperClass).newInstance(helper);
         final ContactTools contactTools = ContactTools.class.getDeclaredConstructor(helperClass).newInstance(helper);
 
-        // Zero speculative 404 calls on overview
-        assertThat(projectTools.projectsOverview()).contains("praya-ai").contains("notes-app");
+        // Zero speculative 404 calls on overview; only clean names returned (no internal paths/types)
+        assertThat(projectTools.projectsOverview())
+                .contains("praya-ai")
+                .contains("notes-app")
+                .doesNotContain("path")
+                .doesNotContain("type")
+                .doesNotContain("projects/");
         assertThat(projectTools.projectByName("Praya AI"))
                 .contains("title: Praya AI")
                 .contains("Built with Java and Spring Boot");
@@ -143,12 +148,20 @@ class PortfolioToolsTest {
                 .doesNotContain("notes-app");
         assertThat(projectTools.projectByName("missing-project")).contains("No project found");
 
-        assertThat(blogTools.blogsOverview()).contains("Building Production AI Agents with Spring AI");
+        assertThat(blogTools.blogsOverview())
+                .contains("Building Production AI Agents with Spring AI")
+                .doesNotContain("path")
+                .doesNotContain("type")
+                .doesNotContain("blogs/");
         assertThat(blogTools.blogByName("AI Agents"))
                 .contains("tags: [Spring AI]")
                 .contains("# Spring AI Agents Guide");
 
-        assertThat(contactTools.contactOverview()).contains("linkedin");
+        assertThat(contactTools.contactOverview())
+                .contains("linkedin")
+                .doesNotContain("path")
+                .doesNotContain("type")
+                .doesNotContain("contact/");
         assertThat(contactTools.contactByName("linkedin")).contains("https://linkedin.com/in/pranit");
 
         // Verify in-memory cache reused directory and file reads across overview + lookup + keyword search

@@ -34,8 +34,8 @@ public class ProjectTools implements AiTool {
                     - You need to discover valid project names or slugs before looking up a specific project.
 
                     Do NOT use when:
-                    - The user asks for full details of one named project (use project_by_name instead).
-                    - The user asks to filter projects by a specific language, framework, or technology (use projects_by_language instead).
+                    - The user asks for full details of one named project (search for and use the specific project details tool instead).
+                    - The user asks to filter projects by a specific language, framework, or technology (search for and use the projects-by-technology tool instead).
 
                     Behavior:
                     - Returns the overview file if available, or a JSON list of project entries.
@@ -57,8 +57,8 @@ public class ProjectTools implements AiTool {
                     - The user wants architecture, features, design, or implementation details for one named project.
 
                     Do NOT use when:
-                    - The user wants a list of all projects (use projects_overview instead).
-                    - The user wants to search or filter projects by programming language or framework (use projects_by_language instead).
+                    - The user wants a list of all projects (search for and use the projects overview tool instead).
+                    - The user wants to search or filter projects by programming language or framework (search for and use the projects-by-technology tool instead).
 
                     Behavior:
                     - Performs an exact slug match first, then a partial match against project files.
@@ -82,8 +82,8 @@ public class ProjectTools implements AiTool {
                     - The user asks about Pranit's project work in a particular technical stack.
 
                     Do NOT use when:
-                    - The user asks for all projects without a technology filter (use projects_overview instead).
-                    - The user asks for details of one specific named project (use project_by_name instead).
+                    - The user asks for all projects without a technology filter (search for and use the projects overview tool instead).
+                    - The user asks for details of one specific named project (search for and use the specific project details tool instead).
 
                     Behavior:
                     - Searches project filenames and file contents case-insensitively.

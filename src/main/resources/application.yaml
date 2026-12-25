@@ -21,10 +21,10 @@ spring:
           enabled: true
           tool-index-type: lucene
           session-id-key-name: chat_memory_conversation_id
-          max-results: 5
+          max-results: 10
           reference-tool-name-accumulation: true
           lucene:
-            min-score-threshold: 0.1
+            min-score-threshold: 0.05
           eviction:
             lru-max-sessions: 500
             ttl: 30m

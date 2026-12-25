@@ -81,22 +81,18 @@ public class PortfolioContentHelper {
                 }
             }
 
-            final List<Map<String, String>> summary = new ArrayList<>();
+            final List<String> names = new ArrayList<>();
             for (final Map<String, Object> entry : entries) {
                 final String type = entryType(entry);
                 if (!TYPE_DIR.equals(type) && !TYPE_FILE.equals(type)) continue;
                 final String name = entryName(entry);
                 if (name.isBlank()) continue;
-                final Map<String, String> item = new LinkedHashMap<>();
-                item.put("name", TYPE_FILE.equals(type) ? stripExtension(name) : name);
-                item.put("path", entryPath(entry));
-                item.put("type", type);
-                summary.add(item);
+                names.add(TYPE_FILE.equals(type) ? stripExtension(name) : name);
             }
-            if (summary.isEmpty()) {
+            if (names.isEmpty()) {
                 return "No " + featureLabel + " entries found.";
             }
-            return JsonSupport.write(summary);
+            return JsonSupport.write(names);
         } catch (final ExternalApiException | IllegalArgumentException | IllegalStateException ex) {
             log.warn("Failed to load {} overview from '{}': {}", featureLabel, directory, ex.getMessage());
             return "Unable to fetch " + featureLabel + " overview: " + ex.getMessage();
